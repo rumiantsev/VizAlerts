@@ -34,6 +34,9 @@ EMAIL_RECIP_SPLIT_REGEX = '[\t\n\s;,]'
 # seconds to wait before each repeated attempt to connect to the SMTP server
 SMTP_CONNECT_RETRY_DELAYS = (5, 15, 30)
 
+# seconds to wait for a response from the SMTP server before giving up
+SMTP_TIMEOUT = 180
+
 
 class Email(object):
     """Represents an email to be sent"""
@@ -63,7 +66,7 @@ def is_temporary_smtp_error(error):
 
 def open_smtp_connection():
     """Connects and logs in to the SMTP server"""
-    server = smtplib.SMTP(config.configs['smtp.serv'], config.configs['smtp.port'])
+    server = smtplib.SMTP(config.configs['smtp.serv'], config.configs['smtp.port'], timeout=SMTP_TIMEOUT)
     try:
         if config.configs['smtp.ssl']:
             server.ehlo()
