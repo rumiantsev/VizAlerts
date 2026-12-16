@@ -2,6 +2,14 @@
 VERSION HISTORY
 ===============
 
+Version 2.2.2
+=================================
+-Added retries when connecting to the SMTP server fails temporarily, e.g. on DNS errors (up to 3 retries, after 5, 15 and 30 seconds)
+-Added a 180 second timeout to SMTP connections, so an unresponsive server can't hang an alert
+-Fixed issue where the data.coldelimiter setting was ignored when reading trigger data
+-Fixed crash when old log files could not be cleaned up; the admin is now emailed as intended
+=================================
+
 Version 2.2.1
 =================================
 -Fixed issue where mixed action flag values used with consolidate lines can cause no emails to send (Issue #198)
