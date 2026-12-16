@@ -119,11 +119,13 @@ def main():
         # Send mail to the admin informing them of the problem, but don't quit
         errormessage = 'OSError: Unable to cleanup log directory {}, error: {}'.format(config.configs['log.dir'], e)
         log.logger.error(errormessage)
-        emailaction.send_email(config.configs['smtp.address.from'], config.configs['smtp.address.to'], config.configs['smtp.subject'], errormessage)
+        email_instance = emailaction.Email(config.configs['smtp.address.from'], config.configs['smtp.address.to'], config.configs['smtp.subject'], errormessage)
+        emailaction.send_email(email_instance)
     except Exception as e:
         errormessage = 'Unable to cleanup log directory {}, error: {}'.format(config.configs['log.dir'], e)
         log.logger.error(errormessage)
-        emailaction.send_email(config.configs['smtp.address.from'], config.configs['smtp.address.to'], config.configs['smtp.subject'], errormessage)
+        email_instance = emailaction.Email(config.configs['smtp.address.from'], config.configs['smtp.address.to'], config.configs['smtp.subject'], errormessage)
+        emailaction.send_email(email_instance)
 
     # test ability to connect to Tableau Server and obtain a trusted ticket
     trusted_ticket_test()
