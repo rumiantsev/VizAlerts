@@ -4,6 +4,7 @@
 
 import smtplib
 import re
+import time
 import os.path
 from email.encoders import encode_base64
 
@@ -30,6 +31,9 @@ from . import vizalert
 # regular expression used to split recipient address strings into separate email addresses
 EMAIL_RECIP_SPLIT_REGEX = '[\t\n\s;,]'
 
+# seconds to wait before each repeated attempt to connect to the SMTP server
+SMTP_CONNECT_RETRY_DELAYS = (5, 15, 30)
+
 
 class Email(object):
     """Represents an email to be sent"""
@@ -46,6 +50,46 @@ class Email(object):
         self.appendattachments = appendattachments
 
         # REVISIT: Should add other methods in this module to this class? Validation, at least.
+
+
+def is_temporary_smtp_error(error):
+    """Returns True if a failed connection to the SMTP server is worth retrying"""
+    if isinstance(error, smtplib.SMTPResponseException):
+        return error.smtp_code < 500  # 5xx replies are permanent, e.g. bad credentials
+    if isinstance(error, smtplib.SMTPException):
+        return isinstance(error, smtplib.SMTPServerDisconnected)
+    return isinstance(error, SocketError)  # DNS failures, timeouts, refused or reset connections
+
+
+def open_smtp_connection():
+    """Connects and logs in to the SMTP server"""
+    server = smtplib.SMTP(config.configs['smtp.serv'], config.configs['smtp.port'])
+    try:
+        if config.configs['smtp.ssl']:
+            server.ehlo()
+            server.starttls()
+        if config.configs['smtp.user']:
+            server.login(str(config.configs['smtp.user']), str(config.configs['smtp.password']))
+    except Exception:
+        server.close()
+        raise
+    return server
+
+
+def connect_to_smtp_server():
+    """Returns a ready to use SMTP connection, retrying on temporary errors.
+        Only connecting is retried, never the sending itself, so that recipients can't get duplicate emails."""
+    attempts = len(SMTP_CONNECT_RETRY_DELAYS) + 1
+    for attempt, delay in enumerate(SMTP_CONNECT_RETRY_DELAYS, start=1):
+        try:
+            return open_smtp_connection()
+        except Exception as e:
+            if not is_temporary_smtp_error(e):
+                raise
+            log.logger.warning('Could not connect to SMTP server {} (attempt {} of {}), retrying in {} seconds: {}'.format(
+                config.configs['smtp.serv'], attempt, attempts, delay, e))
+            time.sleep(delay)
+    return open_smtp_connection()  # last attempt, let any error through
 
 
 def send_email(email_instance):
@@ -135,12 +179,7 @@ def send_email(email_instance):
                             'filename'] + ', using unique auto-generated name instead.')
 
 
-        server = smtplib.SMTP(config.configs['smtp.serv'], config.configs['smtp.port'])
-        if config.configs['smtp.ssl']:
-            server.ehlo()
-            server.starttls()
-        if config.configs['smtp.user']:
-            server.login(str(config.configs['smtp.user']), str(config.configs['smtp.password']))
+        server = connect_to_smtp_server()
 
         # from http://wordeology.com/computer/how-to-send-good-unicode-email-with-python.html
         io = StringIO()
